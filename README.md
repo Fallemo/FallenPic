@@ -25,6 +25,7 @@ Built for big libraries (tested on ~90,000 photos and 4,000 videos on a Synology
 git clone https://github.com/Fallemo/fallenpic.git
 cd fallenpic
 cp .env.example .env        # set PHOTOS_DIR to your photo folder
+mkdir -p data               # FallenPic keeps its database and thumbnails here
 docker compose up -d
 docker logs fallenpic       # shows a one-time setup code
 ```
@@ -33,7 +34,7 @@ Open `http://<server-ip>:8098`, enter the setup code, choose a password and a la
 
 ### Synology (Container Manager)
 
-1. Copy the project folder to the NAS, e.g. `/volume1/docker/fallenpic/`, and create `.env` from `.env.example` (`PHOTOS_DIR=/volume1/photo`).
+1. Copy the project folder to the NAS, e.g. `/volume1/docker/fallenpic/`, create `.env` from `.env.example` (`PHOTOS_DIR=/volume1/photo`) and create an empty `data` folder next to `compose.yml` (Synology's Docker doesn't create bind-mount folders for you).
 2. **Container Manager → Project → Create**, choose that folder; it picks up `compose.yml`. Start the project.
 3. Open the log of the `fallenpic` container to read the setup code, then browse to `http://<nas-ip>:8098`.
 
