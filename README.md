@@ -24,7 +24,8 @@ Built for big libraries (tested on ~90,000 photos and 4,000 videos on a Synology
 | | |
 |---|---|
 | ![Home](docs/screenshots/home.jpg) | ![Folder](docs/screenshots/folder.jpg) |
-| ![Lightbox](docs/screenshots/lightbox.jpg) | ![Settings](docs/screenshots/settings.jpg) |
+| ![Lightbox](docs/screenshots/lightbox.jpg) | ![Map](docs/screenshots/map.jpg) |
+| ![Settings](docs/screenshots/settings.jpg) | |
 
 <p>
 <img src="docs/screenshots/mobile-home.jpg" width="240" alt="Mobile home">
