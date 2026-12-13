@@ -22,7 +22,7 @@ Built for big libraries (tested on ~90,000 photos and 4,000 videos on a Synology
 ## Quick start (any Docker host)
 
 ```bash
-git clone https://github.com/OWNER/fallenpic.git
+git clone https://github.com/Fallemo/fallenpic.git
 cd fallenpic
 cp .env.example .env        # set PHOTOS_DIR to your photo folder
 docker compose up -d

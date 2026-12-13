@@ -7,7 +7,7 @@
 services:
   fallenpic:
     build: .
-    image: ghcr.io/OWNER/fallenpic:latest   # replace OWNER with the GitHub account that publishes the images
+    image: ghcr.io/fallemo/fallenpic:latest
     container_name: fallenpic
     restart: unless-stopped
     ports: ["${FP_PORT:-8098}:3000"]
@@ -20,7 +20,7 @@ services:
   faces:
     profiles: ["ai"]
     build: ./faces
-    image: ghcr.io/OWNER/fallenpic-faces:latest
+    image: ghcr.io/fallemo/fallenpic-faces:latest
     container_name: fallenpic-faces
     restart: unless-stopped
     environment:
@@ -33,7 +33,7 @@ services:
   clip:
     profiles: ["ai"]
     build: ./clip
-    image: ghcr.io/OWNER/fallenpic-clip:latest
+    image: ghcr.io/fallemo/fallenpic-clip:latest
     container_name: fallenpic-clip
     restart: unless-stopped
     environment:
