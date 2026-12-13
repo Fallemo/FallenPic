@@ -82,6 +82,9 @@ async function albumPicker(idList) {
 }
 
 const sel = new Map();
+let selMode = false;
+const setSelMode = on => { selMode = on; document.body.classList.toggle('selmode', on); $('#selbtn')?.classList.toggle('on', on); };
+$('#selbtn').onclick = () => { setSelMode(!selMode); if (!selMode) $('#selclear').click(); };
 function tile(it, w, h, ctx) {
   const t = el('div', 'tile' + (sel.has(it.id) ? ' sel' : '')); t.style.width = w + 'px'; t.style.height = h + 'px';
   const im = el('img'); im.loading = 'lazy'; im.decoding = 'async'; im.src = thumb(it.id, h > 150 ? 'm' : 'sm'); im.alt = '';
@@ -90,7 +93,16 @@ function tile(it, w, h, ctx) {
   if (FAV.has(it.id)) t.append(el('span', 'fv', '★'));
   if (it.k === 'v') t.append(el('span', 'vb', '▶'));
   if (!SHARE) { const ck = el('span', 'ck', '✓'); ck.onclick = e => { e.stopPropagation(); toggleSel(it, t); }; t.append(ck); }
-  t.onclick = () => sel.size ? toggleSel(it, t) : openLB(ctx.list, it._i);
+  // țin apăsat (sau butonul ☑ din bara de sus) = selectare; un tap simplu deschide poza
+  let lp = null, fired = false, p0 = null;
+  const stop = () => { clearTimeout(lp); lp = null; };
+  if (!SHARE) {
+    t.addEventListener('pointerdown', e => { if (e.button > 0) return; fired = false; p0 = [e.clientX, e.clientY]; stop(); lp = setTimeout(() => { fired = true; navigator.vibrate?.(15); toggleSel(it, t); }, 450); });
+    t.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 10) stop(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => t.addEventListener(ev, stop));
+    t.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  t.onclick = () => { if (fired) { fired = false; return; } (sel.size || selMode) ? toggleSel(it, t) : openLB(ctx.list, it._i); };
   return t;
 }
 function toggleSel(it, t) {
@@ -101,7 +113,7 @@ function updSel() {
   document.body.classList.toggle('selecting', sel.size > 0);
   $('#selbar').hidden = !sel.size; $('#selrm').hidden = !curAlbum; $('#selcount').textContent = `${sel.size} selectate`;
 }
-$('#selclear').onclick = () => { sel.clear(); document.querySelectorAll('.tile.sel').forEach(t => t.classList.remove('sel')); updSel(); };
+$('#selclear').onclick = () => { setSelMode(false); sel.clear(); document.querySelectorAll('.tile.sel').forEach(t => t.classList.remove('sel')); updSel(); };
 let curAlbum = null;
 $('#selfav').onclick = async () => { const l = [...sel.keys()]; await addTo(1, l); toast(t('★ {n} adăugate la favorite', { n: l.length })); $('#selclear').click(); };
 $('#selalb').onclick = () => albumPicker([...sel.keys()]);

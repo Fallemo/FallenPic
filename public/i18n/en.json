@@ -187,7 +187,8 @@
   "detalii (loc, aparat)": "details (place, camera)",
   "ascunde legenda": "hide legend",
   "Partajează fișierul": "Share file",
-  "Partajează folderul {}": "Share folder {1}"
+  "Partajează folderul {}": "Share folder {1}",
+  "Selectează poze": "Select photos"
  },
  "phrases": {
   "fișiere": "files",

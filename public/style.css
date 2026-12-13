@@ -14,7 +14,7 @@ kbd{font:11px monospace;color:var(--mut);margin-left:6px}
 #tabs a{padding:6px 12px;border-radius:8px;color:var(--mut)}
 #tabs a.on{background:var(--bg3);color:var(--fg)}
 #status{color:var(--mut);font-size:12px}
-body.share #tabs,body.share #searchbtn{display:none}
+body.share #tabs,body.share #searchbtn,body.share #selbtn{display:none}
 body.share #tabs{flex:1}
 main{padding:16px;padding-right:56px;min-height:80vh}
 body.share main{padding-right:16px}
@@ -42,7 +42,8 @@ h2.sec{font-size:15px;font-weight:500;color:var(--mut);margin:22px 0 8px}
 .tile.noimg::after{content:'🖼';position:absolute;inset:0;display:grid;place-items:center;font-size:28px;opacity:.3}
 .tile .vb{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.6);border-radius:6px;padding:1px 7px;font-size:12px}
 .tile .ck{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);opacity:0;transition:opacity .1s;display:grid;place-items:center;font-size:13px;color:#08111f}
-.tile:hover .ck,body.selecting .tile .ck{opacity:1}
+@media(hover:hover){.tile:hover .ck{opacity:1}}
+body.selecting .tile .ck,body.selmode .tile .ck{opacity:1}
 .tile.sel .ck{background:var(--acc);border-color:var(--acc);opacity:1}.tile.sel img{transform:scale(.88);border-radius:6px}
 body.share .ck{display:none}
 #years{position:fixed;right:4px;top:66px;bottom:16px;width:52px;overflow:auto;font-size:11px;text-align:center;scrollbar-width:none;padding:4px 0;background:rgba(23,26,31,.55);backdrop-filter:blur(8px);border-radius:12px;z-index:15}
@@ -192,3 +193,6 @@ body{padding-bottom:env(safe-area-inset-bottom);-webkit-tap-highlight-color:tran
 .tree{max-height:280px;overflow:auto;border:1px solid #232830;border-radius:10px;padding:6px;font-size:14px}.tree .tr{display:flex;align-items:center;gap:4px;padding:2px 0}.tree .tr label{flex-direction:row;align-items:center;gap:6px;cursor:pointer}.tree input{width:auto}
 .tree .tr.off{opacity:.45}.tree .tg{background:none;border:0;padding:0 6px;width:22px;color:var(--mut)}.tree .sub{margin-left:18px}
 body.wiz #tabs,body.wiz #searchbtn{display:none}
+
+#selbtn{padding:6px 11px}#selbtn.on{background:var(--acc);color:#08111f;border-color:transparent}body.wiz #selbtn{display:none}
+.tile img{-webkit-user-drag:none;-webkit-touch-callout:none}
