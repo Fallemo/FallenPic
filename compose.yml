@@ -1,0 +1,44 @@
+# FallenPic — self-hosted photo gallery.
+#   1. copy .env.example to .env and set PHOTOS_DIR (and optionally TZ / FP_PORT)
+#   2. docker compose up -d
+#   3. docker logs fallenpic   → find the one-time setup code, then open http://<server>:8098
+# Optional AI features (face recognition, search by description): docker compose --profile ai up -d
+# They stay idle until you switch them on in Settings.
+services:
+  fallenpic:
+    build: .
+    image: ghcr.io/OWNER/fallenpic:latest   # replace OWNER with the GitHub account that publishes the images
+    container_name: fallenpic
+    restart: unless-stopped
+    ports: ["${FP_PORT:-8098}:3000"]
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${PHOTOS_DIR:?set PHOTOS_DIR in .env}:/photos:ro   # your photos, read-only: FallenPic never modifies them
+      - ./data:/data                                        # database, thumbnail cache, settings — back this up
+
+  faces:
+    profiles: ["ai"]
+    build: ./faces
+    image: ghcr.io/OWNER/fallenpic-faces:latest
+    container_name: fallenpic-faces
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+      FACE_THREADS: "2"
+    volumes:
+      - ${PHOTOS_DIR}:/photos:ro
+      - ./data:/data
+
+  clip:
+    profiles: ["ai"]
+    build: ./clip
+    image: ghcr.io/OWNER/fallenpic-clip:latest
+    container_name: fallenpic-clip
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+      CLIP_THREADS: "1"
+    volumes:
+      - ${PHOTOS_DIR}:/photos:ro
+      - ./data:/data

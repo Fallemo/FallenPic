@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FallenPic"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<title>FallenPic</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%236ea8fe'/><circle cx='11' cy='12' r='3.5' fill='white'/><path d='M4 26l9-9 5 5 4-4 6 8z' fill='white'/></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="top">
+  <a class="logo" href="#/f/">Fallen<b>Pic</b></a>
+  <nav id="tabs">
+    <a href="#/f/" data-t="f">Foldere</a>
+    <a href="#/t" data-t="t">Timeline</a>
+    <a href="#/map" data-t="map">Hartă</a>
+    <a href="#/places" data-t="place">Locuri</a>
+    <a href="#/albums" data-t="album">Albume</a>
+    <a href="#/people" data-t="people">Persoane</a>
+    <a href="#/shares" data-t="shares">Share-uri</a>
+  </nav>
+  <span id="status"></span>
+  <a id="setbtn" href="#/settings" title="Setări">⚙</a>
+  <button id="searchbtn" title="Caută (Ctrl+K)">🔍 <kbd>Ctrl K</kbd></button>
+</header>
+<main id="main"></main>
+<aside id="years"></aside>
+<div id="selbar" hidden><span id="selcount"></span><button id="selfav">★ Favorite</button><button id="selalb">＋ Album</button><button id="selrm" hidden>Scoate din album</button><button id="selshare" class="pri">Partajează</button><button id="selclear">Anulează</button></div>
+
+<div id="lb" hidden>
+  <div id="lbbg"></div>
+  <div id="lbmedia"></div>
+  <div id="lbtop"><span id="lbactions"></span><button id="lbclose" title="Închide (Esc)">✕</button></div>
+  <button id="lbprev" class="nav">‹</button><button id="lbnext" class="nav">›</button>
+  <div id="lbcard" hidden></div>
+  <div id="lblegend" hidden></div>
+  <div id="lbstrip"></div>
+  <div id="lbbar"><span id="lbinfo"></span></div>
+</div>
+<div id="modal" hidden><div class="box" id="modalbox"></div></div>
+<div id="search" hidden><div class="box"><input id="q" placeholder="Caută folder, an, nume… sau descrie poza și apasă Enter (ex: plajă apus)" autocomplete="off"><div id="results"></div></div></div>
+<script src="/i18n.js"></script>
+<script type="module" src="/app.js"></script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
+</body>
+</html>
