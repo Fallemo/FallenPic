@@ -19,6 +19,20 @@ Built for big libraries (tested on ~90,000 photos and 4,000 videos on a Synology
 - English and Romanian UI (more languages: see [Translating](#translating))
 - No telemetry, no accounts, no cloud: everything stays on your server
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Home](docs/screenshots/home.jpg) | ![Folder](docs/screenshots/folder.jpg) |
+| ![Lightbox](docs/screenshots/lightbox.jpg) | ![Settings](docs/screenshots/settings.jpg) |
+
+<p>
+<img src="docs/screenshots/mobile-home.jpg" width="240" alt="Mobile home">
+<img src="docs/screenshots/mobile-lightbox.jpg" width="240" alt="Mobile viewer">
+</p>
+
+Sample photos are CC0 images from Wikimedia Commons — see [credits](docs/screenshots/CREDITS.md).
+
 ## Quick start (any Docker host)
 
 ```bash
