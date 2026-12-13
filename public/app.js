@@ -237,12 +237,13 @@ $('#lb').addEventListener('wheel', e => {
 let tp = null, lastTap = 0;
 const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), tmid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
 $('#lb').addEventListener('touchstart', e => {
-  if (e.target.closest('#lbstrip,#lbbar,#lbtop,#lbcard') || e.target.tagName === 'VIDEO') { tp = null; return; }
+  if (e.target.closest('#lbstrip,#lbbar,#lbtop,#lbcard')) { tp = null; return; }
+  if (e.target.tagName === 'VIDEO') { const r = e.target.getBoundingClientRect(); if (e.touches[0].clientY > r.bottom - 80 || e.touches.length > 1) { tp = null; return; } } // bara de control a playerului rămâne a lui; în rest, swipe-ul merge și pe video
   if (e.touches.length === 2) tp = { d: tdist(e.touches), moved: true };
   else if (e.touches.length === 1) tp = { x: e.touches[0].clientX, y: e.touches[0].clientY, px: e.touches[0].clientX - Z.x, py: e.touches[0].clientY - Z.y, moved: false, axis: null };
 }, { passive: true });
 $('#lb').addEventListener('touchmove', e => {
-  if (!tp || !zimg()) return;
+  if (!tp || !(zimg() || $('#lbmedia video'))) return;
   const m = $('#lbmedia');
   if (e.touches.length === 2 && tp.d) { const d = tdist(e.touches), [cx, cy] = tmid(e.touches); zoomAt(cx, cy, d / tp.d); tp.d = d; e.preventDefault(); }
   else if (e.touches.length === 1 && tp.px != null) {
