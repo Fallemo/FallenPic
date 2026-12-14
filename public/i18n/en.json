@@ -188,7 +188,8 @@
   "ascunde legenda": "hide legend",
   "Partajează fișierul": "Share file",
   "Partajează folderul {}": "Share folder {1}",
-  "Selectează poze": "Select photos"
+  "Selectează poze": "Select photos",
+  "Unită automat cu altă persoană cu același nume": "Automatically merged with another person of the same name"
  },
  "phrases": {
   "fișiere": "files",

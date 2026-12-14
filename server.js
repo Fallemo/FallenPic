@@ -514,9 +514,8 @@ app.get('/api/people/:id', (req, res) => {
 });
 app.get('/api/people/:id/with', (req, res) => res.json(db.prepare(`select p.id, p.name, ${COVER} face, count(distinct f1.file_id) n from faces f1 join faces f2 on f2.file_id=f1.file_id and f2.person_id<>f1.person_id
   join persons p on p.id=f2.person_id where f1.person_id=? and p.hidden=0 group by p.id order by n desc limit 14`).all(+req.params.id)));
-app.post('/api/people/merge', (req, res) => {
-  const ids = (req.body.ids || []).map(Number).filter(Number.isInteger), into = +req.body.into;
-  if (!ids.length || !Number.isInteger(into)) return res.sendStatus(400);
+// îmbină persoanele `ids` în `into` (fețele se mută; centroidul se recalculează în worker)
+function mergePersons(ids, into) {
   const others = ids.filter(i => i !== into);
   db.transaction(() => {
     for (const o of others) {
@@ -525,15 +524,27 @@ app.post('/api/people/merge', (req, res) => {
       if (nm) db.prepare('update persons set name=? where id=? and name is null').run(nm, into);
       db.prepare('delete from persons where id=?').run(o);
     }
-    db.prepare('update persons set centroid=null where id=?').run(into); // worker-ul îl recalculează
+    db.prepare('update persons set centroid=null where id=?').run(into);
   })();
+}
+app.post('/api/people/merge', (req, res) => {
+  const ids = (req.body.ids || []).map(Number).filter(Number.isInteger), into = +req.body.into;
+  if (!ids.length || !Number.isInteger(into)) return res.sendStatus(400);
+  mergePersons(ids, into);
   res.json({});
 });
 app.post('/api/people/:id', (req, res) => {
-  const b = req.body || {}, id = +req.params.id;
-  if ('name' in b) db.prepare('update persons set name=? where id=?').run(String(b.name || '').trim().slice(0, 80) || null, id);
-  if ('hidden' in b) db.prepare('update persons set hidden=? where id=?').run(b.hidden ? 1 : 0, id);
-  res.json({});
+  const b = req.body || {}, id = +req.params.id; let kept = id, merged = 0;
+  if ('name' in b) {
+    const name = String(b.name || '').trim().slice(0, 80) || null;
+    db.prepare('update persons set name=? where id=?').run(name, id);
+    if (name) { // același nume = aceeași persoană: se îmbină automat, rămâne cea cu cele mai multe fețe
+      const same = db.prepare('select p.id, (select count(*) from faces f where f.person_id=p.id) n from persons p where lower(p.name)=lower(?)').all(name);
+      if (same.length > 1) { kept = same.sort((a, c) => c.n - a.n || a.id - c.id)[0].id; mergePersons(same.map(x => x.id), kept); merged = same.length - 1; }
+    }
+  }
+  if ('hidden' in b) db.prepare('update persons set hidden=? where id=?').run(b.hidden ? 1 : 0, kept);
+  res.json({ id: kept, merged });
 });
 
 // ---------- share-uri (owner) ----------

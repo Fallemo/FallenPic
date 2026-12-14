@@ -448,7 +448,7 @@ async function viewPerson(id, withId) {
   const h = el('div', 'ptools'); h.innerHTML = `<a href="#/people">← Persoane</a>`; main.append(h);
   const wn = ws.find(x => x.id === withId);
   const t = el('h1', 'ft', `<span style="display:inline-block;width:64px;height:64px;border-radius:50%;overflow:hidden;vertical-align:middle;margin-right:14px"><img src="/face/${p.face}" style="width:100%;height:100%;object-fit:cover"></span><span class="pn" style="cursor:text">${p.name ? esc(p.name) : '<span style="color:var(--acc)">Adaugă un nume</span>'}</span><small>${p.n} poze${withId ? ' · împreună cu ' + esc(wn?.name || 'persoana aleasă') : ''}</small>`);
-  t.querySelector('.pn').onclick = async () => { const n = prompt(t('Numele persoanei:'), p.name || ''); if (n !== null) { await post('/api/people/' + id, { name: n }); viewPerson(id, withId); } };
+  t.querySelector('.pn').onclick = async () => { const n = prompt(t('Numele persoanei:'), p.name || ''); if (n !== null) { const r = await post('/api/people/' + id, { name: n }); if (r.merged) toast(t('Unită automat cu altă persoană cu același nume')); r.id !== id ? location.hash = '#/people/' + r.id : viewPerson(id, withId); } };
   main.append(t);
   if (ws.length) {
     const r = el('div', 'withrow', '<span>Împreună cu:</span>');
