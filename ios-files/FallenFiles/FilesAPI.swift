@@ -40,6 +40,14 @@ struct FileEntry: Codable, Identifiable, Hashable {
         }
     }
 
+    var isImage: Bool {
+        ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif"].contains(ext)
+    }
+
+    var isStreamableVideo: Bool {
+        ["mp4", "mov", "m4v", "mp3", "m4a", "wav"].contains(ext)
+    }
+
     var formattedSize: String {
         ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
     }
@@ -108,6 +116,16 @@ final class FilesAPI {
         let (data, resp) = try await URLSession.shared.data(for: req)
         try checkHTTP(resp)
         return try JSONDecoder().decode(SearchResponse.self, from: data).items
+    }
+
+    func streamURL(for entry: FileEntry) -> URL? {
+        guard let base = settings.normalizedBaseURL else { return nil }
+        var comp = URLComponents(url: base.appendingPathComponent("api/file"), resolvingAgainstBaseURL: false)
+        comp?.queryItems = [
+            URLQueryItem(name: "path", value: entry.path),
+            URLQueryItem(name: "key", value: settings.apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+        ]
+        return comp?.url
     }
 
     func downloadToCache(entry: FileEntry) async throws -> URL {

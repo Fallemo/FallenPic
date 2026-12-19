@@ -12,6 +12,8 @@ struct FolderView: View {
     @State private var searchResults: [FileEntry]?
     @State private var downloadingName: String?
     @State private var previewItem: PreviewItem?
+    @State private var photoSession: PhotoSession?
+    @State private var videoSession: VideoSession?
     @State private var showSettings = false
 
     private var displayedItems: [FileEntry] {
@@ -109,8 +111,14 @@ struct FolderView: View {
             }
         }
         .sheet(item: $previewItem) { item in
-            QuickLookPreview(url: item.url)
+            QuickLookPreview(url: item.url) { previewItem = nil }
                 .ignoresSafeArea()
+        }
+        .fullScreenCover(item: $photoSession) { session in
+            PhotoViewerSheet(session: session)
+        }
+        .fullScreenCover(item: $videoSession) { session in
+            VideoPlayerSheet(session: session)
         }
         .task {
             if settings.isConfigured && items.isEmpty {
@@ -133,6 +141,16 @@ struct FolderView: View {
     }
 
     private func openFile(_ entry: FileEntry) {
+        if entry.isImage {
+            let photos = displayedItems.filter { $0.isImage }
+            let idx = photos.firstIndex(where: { $0.id == entry.id }) ?? 0
+            photoSession = PhotoSession(photos: photos.isEmpty ? [entry] : photos, startIndex: idx)
+            return
+        }
+        if entry.isStreamableVideo, let url = FilesAPI.shared.streamURL(for: entry) {
+            videoSession = VideoSession(entry: entry, url: url)
+            return
+        }
         downloadingName = entry.name
         Task {
             do {
