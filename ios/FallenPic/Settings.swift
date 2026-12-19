@@ -27,6 +27,9 @@ final class Settings: ObservableObject {
     @Published var locationWakeEnabled: Bool {
         didSet { d.set(locationWakeEnabled, forKey: "fp_location_wake") }
     }
+    @Published var faceIdEnabled: Bool {
+        didSet { d.set(faceIdEnabled, forKey: "fp_face_id") }
+    }
     @Published var syncFromDate: Date {
         didSet { d.set(syncFromDate.timeIntervalSince1970, forKey: "fp_sync_from") }
     }
@@ -49,6 +52,7 @@ final class Settings: ObservableObject {
         self.includeVideos = d.object(forKey: "fp_include_videos") as? Bool ?? true
         self.convertHeicToJpeg = d.object(forKey: "fp_heic_to_jpg") as? Bool ?? true
         self.locationWakeEnabled = d.object(forKey: "fp_location_wake") as? Bool ?? true
+        self.faceIdEnabled = d.object(forKey: "fp_face_id") as? Bool ?? true
         if let ts = d.object(forKey: "fp_sync_from") as? Double, ts > 0 {
             self.syncFromDate = Date(timeIntervalSince1970: ts)
         } else {

@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var settings = Settings.shared
     @ObservedObject var uploader = UploadManager.shared
+    @ObservedObject var lock = BiometricLock.shared
     @State private var showUploadSheet = false
     @State private var reloadTrigger = 0
 
@@ -38,13 +39,25 @@ struct ContentView: View {
             }
             .padding(.trailing, 16)
             .padding(.bottom, 22)
+
+            if !lock.isUnlocked {
+                LockOverlayView(lock: lock)
+                    .transition(.opacity)
+            }
         }
         .background(Color(red: 0.055, green: 0.063, blue: 0.075).ignoresSafeArea())
         .sheet(isPresented: $showUploadSheet) {
             UploadSettingsView()
         }
         .onAppear {
-            if !settings.isConfigured {
+            if !lock.isUnlocked {
+                lock.authenticate()
+            } else if !settings.isConfigured {
+                showUploadSheet = true
+            }
+        }
+        .onChange(of: lock.isUnlocked) { unlocked in
+            if unlocked && !settings.isConfigured {
                 showUploadSheet = true
             }
         }

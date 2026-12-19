@@ -90,6 +90,13 @@ struct UploadSettingsView: View {
                     }
                 }
 
+                Section("Securitate") {
+                    Toggle("Cere Face ID la deschidere", isOn: $settings.faceIdEnabled)
+                        .onChange(of: settings.faceIdEnabled) { enabled in
+                            if !enabled { BiometricLock.shared.isUnlocked = true }
+                        }
+                }
+
                 Section("Opțiuni upload") {
                     Toggle("Upload automat", isOn: $settings.autoUploadEnabled)
                         .onChange(of: settings.autoUploadEnabled) { _ in uploader.updateLocationWake() }

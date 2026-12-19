@@ -52,8 +52,10 @@ struct FallenPicApp: App {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
+                BiometricLock.shared.authenticate()
                 UploadManager.shared.syncNow(manual: false)
             } else if phase == .background {
+                BiometricLock.shared.lockIfNeeded()
                 UploadManager.shared.scheduleBackgroundTasks()
             }
         }

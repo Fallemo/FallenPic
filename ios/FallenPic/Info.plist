@@ -66,6 +66,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>FallenPic folosește Face ID pentru a-ți proteja accesul la galerie.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>FallenPic are nevoie de acces la poze și videoclipuri pentru Camera Uploads automat către NAS.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
