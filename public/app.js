@@ -121,11 +121,19 @@ $('#selrm').onclick = async () => { const l = [...sel.keys()], a = curAlbum; awa
 $('#selshare').onclick = () => shareDialog({ kind: 'sel', ids: [...sel.keys()], title: 'Poze' });
 
 // ---------- lightbox ----------
-let LB = { list: [], i: 0 };
+let LB = { list: [], i: 0 }, stRange = [0, 0];
+function renderStrip() {
+  const st = $('#lbstrip'), fr = document.createDocumentFragment(), n = LB.list.length;
+  const a = n > 300 ? Math.max(0, LB.i - 120) : 0, b = n > 300 ? Math.min(n, LB.i + 120) : n;
+  st.innerHTML = ''; stOn = null; stRange = [a, b];
+  for (let i = a; i < b; i++) {
+    const t = el('div', 'sti'), im = el('img'); t.dataset.i = i; im.loading = 'lazy'; im.alt = ''; im.src = thumb(LB.list[i].id, 'sm'); t.append(im); fr.append(t);
+  }
+  st.append(fr);
+}
 function openLB(list, i) {
   LB = { list, i }; legend();
-  const st = $('#lbstrip'), fr = document.createDocumentFragment(); st.innerHTML = '';
-  list.forEach((f, n) => { const t = el('div', 'sti'), im = el('img'); t.dataset.i = n; im.loading = 'lazy'; im.alt = ''; im.src = thumb(f.id, 'sm'); t.append(im); fr.append(t); }); st.append(fr); $('#lb').hidden = false; document.body.style.overflow = 'hidden'; showLB();
+  renderStrip(); $('#lb').hidden = false; document.body.style.overflow = 'hidden'; showLB();
 }
 function closeLB() { vseq++; $('#lbmedia video')?.pause(); slideshow(false); $('#lb').hidden = true; $('#lbcard').hidden = true; cardSeq++; $('#lbmedia').innerHTML = ''; $('#lbstrip').innerHTML = ''; document.body.style.overflow = ''; }
 function showLB() {
@@ -152,7 +160,8 @@ let stOn = null;
 function markStrip() {
   const on = localStorage.fpstrip !== '0' && LB.list.length > 1, st = $('#lbstrip');
   $('#lb').classList.toggle('ls', on); if (!on) return;
-  stOn?.classList.remove('on'); stOn = st.children[LB.i]; if (!stOn) return; stOn.classList.add('on');
+  if (LB.list.length > 300 && (LB.i < stRange[0] + 20 && stRange[0] > 0 || LB.i >= stRange[1] - 20 && stRange[1] < LB.list.length)) renderStrip();
+  stOn?.classList.remove('on'); stOn = st.children[LB.i - stRange[0]]; if (!stOn) return; stOn.classList.add('on');
   st.scrollTop = stOn.offsetTop - st.clientHeight / 2 + stOn.offsetHeight / 2;
 }
 $('#lbstrip').onclick = e => { const t = e.target.closest('.sti'); if (t) { LB.i = +t.dataset.i; showLB(); } };

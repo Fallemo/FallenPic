@@ -39,6 +39,8 @@ create index if not exists ai_file on album_items(file_id);
 insert or ignore into albums(id, name, created) values(1, 'Favorite', strftime('%s','now'));
 create table if not exists clip(file_id integer primary key, emb blob);
 create table if not exists shares(token text primary key, kind text, scope text, title text, expires integer, pw text, dl integer, created integer);
+create table if not exists uploads(id text primary key, name text not null, size integer, sha256 text, created integer);
+create index if not exists up_sha on uploads(sha256);
 `);
 try { db.exec('alter table files add column gsrc text'); } catch {}
 db.exec('create table if not exists settings(k text primary key, v text)');
@@ -127,13 +129,19 @@ async function runScan() {
     flush(rows);
     if (present.length) { // nu șterge nimic dacă mount-ul e gol
       const set = new Set(present), del = db.prepare('delete from files where path=?');
-      db.transaction(() => { for (const p of known.keys()) if (!set.has(p)) del.run(p); })();
+      let removed = false;
+      db.transaction(() => { for (const p of known.keys()) if (!set.has(p)) { del.run(p); removed = true; } })();
+      if (removed) {
+        db.exec('delete from clip where file_id not in (select id from files); delete from album_items where file_id not in (select id from files);');
+        CM = { t: 0 };
+      }
     }
     const dirs = new Set();
     for (const p of present) { let d = path.dirname(p); while (d !== '.' && !dirs.has(d)) { dirs.add(d); d = path.dirname(d); } }
     const di = db.prepare('insert into dirs values(?,?)');
     db.transaction(() => { db.exec('delete from dirs'); for (const d of dirs) di.run(d, path.dirname(d) === '.' ? '' : path.dirname(d)); })();
     applyGeo(db);
+    try { db.pragma('wal_checkpoint(PASSIVE)'); } catch {}
     dirCache.clear();
     scan.last = Date.now();
   } catch (e) { console.error('scan failed', e); }
@@ -150,7 +158,11 @@ const hashPw = p => { const s = crypto.randomBytes(8).toString('hex'); return s 
 const checkPw = (p, h) => { const [s, x] = h.split(':'); return safeEq(crypto.scryptSync(p, s, 32).toString('hex'), x); };
 const fails = new Map(); // ip -> {n, t}
 const blocked = ip => { const f = fails.get(ip); return f && f.n >= 10 && Date.now() - f.t < 600000; };
-const fail = ip => { const f = fails.get(ip) || { n: 0 }; fails.set(ip, { n: f.n + 1, t: Date.now() }); };
+const fail = ip => {
+  const now = Date.now(), f = fails.get(ip);
+  if (fails.size > 1000) for (const [k, v] of fails) if (now - v.t >= 600000) fails.delete(k);
+  fails.set(ip, { n: (f && now - f.t < 600000 ? f.n : 0) + 1, t: now });
+};
 const setCookie = (req, res, name, ttl) =>
   res.cookie(name, mk(name === 'fp' ? 'fp' : name.replace('_', ''), ttl), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: ttl, path: '/' });
 
@@ -254,7 +266,7 @@ app.get('/t/:id/:size', owner, (req, res) => { const f = fileOr404(req, res); if
 app.get('/o/:id', owner, (req, res) => { const f = fileOr404(req, res); if (f) sendOrig(req, res, f); });
 
 // ---------- owner API ----------
-app.use('/api', (req, res, next) => (req.path.startsWith('/s/') || ['/login', '/public', '/setup'].includes(req.path)) ? next() : owner(req, res, next));
+app.use('/api', (req, res, next) => (req.path.startsWith('/s/') || req.path.startsWith('/upload') || ['/login', '/public', '/setup'].includes(req.path)) ? next() : owner(req, res, next));
 
 app.get('/api/me', (_, res) => res.json({}));
 // ---------- asistent de prima pornire + setări ----------
@@ -403,10 +415,11 @@ async function fillPlaces() {
   try { for (const c of cellsQ()) if (!cachedName(c.lat, c.lon)) await placeName(c.lat, c.lon); } catch (e) { console.error('fillPlaces', e.message); }
   filling = false;
 }
+const rgeoMap = () => new Map(db.prepare('select k, name from rgeo').all().map(r => [r.k, r.name]));
 app.get('/api/places', (_, res) => {
-  const g = new Map(); let pending = 0;
+  const g = new Map(), rg = rgeoMap(); let pending = 0;
   for (const c of cellsQ()) {
-    const nm = cachedName(c.lat, c.lon); if (!nm) { pending += c.n; continue; }
+    const nm = rg.get(c.lat.toFixed(2) + ',' + c.lon.toFixed(2)) || null; if (!nm) { pending += c.n; continue; }
     const p = g.get(nm) || g.set(nm, { name: nm, n: 0, t0: c.t0, t1: c.t1, cover: c.id, px: 0 }).get(nm);
     p.n += c.n; p.t0 = Math.min(p.t0 || 1e12, c.t0 || 1e12); p.t1 = Math.max(p.t1, c.t1);
     if ((c.px || 0) > p.px) { p.px = c.px; p.cover = c.id; }
@@ -415,7 +428,7 @@ app.get('/api/places', (_, res) => {
   res.json({ pending, places: [...g.values()].sort((a, b) => b.n - a.n).map(({ px, ...r }) => r) });
 });
 app.get('/api/places/photos', (req, res) => {
-  const name = String(req.query.name || ''), cs = cellsQ().filter(c => cachedName(c.lat, c.lon) === name); if (!cs.length) return res.json([]);
+  const name = String(req.query.name || ''), rg = rgeoMap(), cs = cellsQ().filter(c => rg.get(c.lat.toFixed(2) + ',' + c.lon.toFixed(2)) === name); if (!cs.length) return res.json([]);
   const where = cs.map(() => '(lat>=? and lat<? and lon>=? and lon<?)').join(' or '), args = cs.flatMap(c => [(c.a - .5) / 10, (c.a + .5) / 10, (c.b - .5) / 10, (c.b + .5) / 10]);
   res.json(db.prepare(`select * from files where ${where} order by taken, id limit 10000`).all(...args).map(item));
 });
@@ -435,9 +448,18 @@ app.get('/api/clip', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100), en = toEn(q); if (!en) return res.json({ items: [], indexed: 0, total: 0, en });
   let emb; try { emb = (await (await fetch('http://clip:8000/text?q=' + encodeURIComponent('a photo of ' + en), { signal: AbortSignal.timeout(20000) })).json()).emb; }
   catch { return res.status(503).json({ error: 'serviciul de căutare AI pornește (descarcă modelul la prima rulare); încearcă peste un minut' }); }
-  const { ids, mat } = clipMatrix(), sc = new Float32Array(ids.length);
-  for (let i = 0; i < ids.length; i++) { let s = 0; const o = i * 512; for (let k = 0; k < 512; k++) s += mat[o + k] * emb[k]; sc[i] = s; }
-  const top = Array.from(sc.keys()).sort((a, b) => sc[b] - sc[a]).slice(0, 400).map(i => ids[i]);
+  const { ids, mat } = clipMatrix(), K = 400, hi = [], hs = [];
+  for (let i = 0; i < ids.length; i++) {
+    let s = 0; const o = i * 512; for (let k = 0; k < 512; k++) s += mat[o + k] * emb[k];
+    if (hs.length < K) {
+      let c = hs.length; hi.push(i); hs.push(s);
+      while (c > 0) { const p = (c - 1) >> 1; if (hs[p] <= hs[c]) break; [hs[p], hs[c]] = [hs[c], hs[p]]; [hi[p], hi[c]] = [hi[c], hi[p]]; c = p; }
+    } else if (s > hs[0]) {
+      hs[0] = s; hi[0] = i; let c = 0;
+      for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < K && hs[l] < hs[m]) m = l; if (r < K && hs[r] < hs[m]) m = r; if (m === c) break; [hs[m], hs[c]] = [hs[c], hs[m]]; [hi[m], hi[c]] = [hi[c], hi[m]]; c = m; }
+    }
+  }
+  const top = hi.map((idx, j) => [idx, hs[j]]).sort((a, b) => b[1] - a[1]).map(x => ids[x[0]]);
   const byId = new Map(db.prepare('select * from files where id in (select value from json_each(?))').all(JSON.stringify(top)).map(r => [r.id, r]));
   res.json({ items: top.map(id => byId.get(id)).filter(Boolean).map(item), indexed: ids.length, total: db.prepare("select count(*) c from files where kind='p'").get().c, en });
 });
@@ -592,6 +614,7 @@ app.post('/api/s/:t/unlock', async (req, res) => {
   const s = req.share;
   if (blocked(req.ip)) return res.status(429).json({ error: 'prea multe încercări' });
   if (!s.pw || typeof req.body.password !== 'string' || !checkPw(req.body.password, s.pw)) { fail(req.ip); await new Promise(r => setTimeout(r, 1000)); return res.status(401).json({ error: 'parolă greșită' }); }
+  fails.delete(req.ip);
   setCookie(req, res, 'sp_' + s.token, 7 * 864e5);
   res.json({});
 });
@@ -660,6 +683,83 @@ app.get('/ha/frame.jpg', async (req, res) => {
   if (!f) return res.sendStatus(404);
   const t = new Date(f.taken * 1000);
   haCard(res, f, placeOf(f) || t.toLocaleDateString(dloc(), { month: 'long', year: 'numeric' }), t.toLocaleDateString(dloc(), { month: 'long', year: 'numeric' }));
+});
+
+// ---------- Camera Uploads (iOS app / Shortcuts -> FP_UPLOADS, default /uploads) ----------
+const UPLOADS = process.env.FP_UPLOADS || '/uploads';
+const UPLOAD_KEY = process.env.FP_UPLOAD_KEY || '';
+const UP_EXT = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'dng', 'arw', 'mp4', 'mov', 'm4v', '3gp', 'avi', 'mkv']);
+const uploadOk = (req, res, next) => {
+  if (ok('fp', cookies(req).fp)) return next();
+  const h = String(req.headers['x-upload-key'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  if (UPLOAD_KEY && h && safeEq(h, UPLOAD_KEY)) return next();
+  res.status(401).json({ error: 'auth' });
+};
+app.get('/api/upload/status', uploadOk, (_, res) => {
+  const ready = fs.existsSync(UPLOADS);
+  const count = db.prepare('select count(*) c from uploads').get().c;
+  const recent = db.prepare('select name, size, created from uploads order by created desc limit 20').all();
+  res.json({ ready, count, recent });
+});
+app.post('/api/upload/check', uploadOk, (req, res) => {
+  const b = req.body || {};
+  const idList = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 5000) : [];
+  const nameList = Array.isArray(b.names) ? b.names.map(String).slice(0, 5000) : [];
+  const existing = idList.length
+    ? db.prepare('select id from uploads where id in (select value from json_each(?))').all(JSON.stringify(idList)).map(r => r.id)
+    : [];
+  const existingNames = [];
+  if (nameList.length && fs.existsSync(UPLOADS)) {
+    let onDisk; try { onDisk = new Set(fs.readdirSync(UPLOADS).map(x => x.toLowerCase())); } catch { onDisk = new Set(); }
+    const inDb = new Set(db.prepare('select lower(name) n from uploads').all().map(r => r.n));
+    for (const n of nameList) { const lo = n.toLowerCase(); if (onDisk.has(lo) || inDb.has(lo)) existingNames.push(n); }
+  }
+  res.json({ existing, existingNames });
+});
+app.post('/api/upload', uploadOk, async (req, res) => {
+  if (!fs.existsSync(UPLOADS)) return res.status(503).json({ error: 'upload folder unavailable' });
+  const rawName = path.basename(String(req.headers['x-filename'] || req.query.name || '')).replace(/[^\w.\- ()+]/g, '_');
+  const ext = rawName.includes('.') ? rawName.split('.').pop().toLowerCase() : '';
+  if (!rawName || rawName.startsWith('.') || !UP_EXT.has(ext)) return res.status(400).json({ error: 'invalid filename or extension' });
+  const assetId = String(req.headers['x-asset-id'] || '').slice(0, 200);
+  const taken = Number(req.headers['x-taken'] || 0);
+  if (assetId && db.prepare('select 1 from uploads where id=?').get(assetId)) return res.json({ status: 'duplicate', name: rawName });
+  const tmp = path.join(UPLOADS, '.tmp-' + crypto.randomBytes(6).toString('hex'));
+  const hash = crypto.createHash('sha256'), ws = fs.createWriteStream(tmp);
+  let size = 0;
+  try {
+    await new Promise((resolve, reject) => {
+      req.on('data', chunk => { size += chunk.length; hash.update(chunk); });
+      req.on('error', reject); ws.on('error', reject); ws.on('finish', resolve);
+      req.pipe(ws);
+    });
+  } catch {
+    fs.rmSync(tmp, { force: true });
+    return res.status(400).json({ error: 'upload interrupted' });
+  }
+  if (!size) { fs.rmSync(tmp, { force: true }); return res.status(400).json({ error: 'empty file' }); }
+  const sha = hash.digest('hex');
+  const dup = db.prepare('select name from uploads where sha256=? limit 1').get(sha);
+  const exactPath = path.join(UPLOADS, rawName);
+  const exactDisk = fs.existsSync(exactPath) && fs.statSync(exactPath).size === size;
+  if (dup || exactDisk) {
+    fs.rmSync(tmp, { force: true });
+    const kept = dup ? dup.name : rawName;
+    if (assetId) db.prepare('insert or ignore into uploads values(?,?,?,?,?)').run(assetId, kept, size, sha, Math.floor(Date.now() / 1000));
+    return res.json({ status: 'duplicate', name: kept });
+  }
+  let finalName = rawName, n = 1;
+  const stem = rawName.slice(0, -(ext.length + 1)), dotExt = rawName.slice(-(ext.length + 1));
+  while (fs.existsSync(path.join(UPLOADS, finalName))) finalName = `${stem}_${n++}${dotExt}`;
+  const dest = path.join(UPLOADS, finalName);
+  fs.renameSync(tmp, dest);
+  try { fs.chmodSync(dest, 0o666); } catch {}
+  if (Number.isFinite(taken) && taken > 631152000 && taken < Date.now() / 1000 + 86400) {
+    try { fs.utimesSync(dest, taken, taken); } catch {}
+  }
+  const key = assetId || ('sha:' + sha);
+  db.prepare('insert or replace into uploads values(?,?,?,?,?)').run(key, finalName, size, sha, Math.floor(Date.now() / 1000));
+  res.status(201).json({ status: 'ok', name: finalName, size, sha256: sha });
 });
 
 app.listen(3000, () => {
