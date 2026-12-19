@@ -74,7 +74,6 @@ final class UploadManager: NSObject, ObservableObject {
         pathMonitor.start(queue: workQueue)
 
         locationManager.delegate = self
-        locationManager.allowsBackgroundLocationUpdates = true
         locationManager.pausesLocationUpdatesAutomatically = false
     }
 
@@ -103,6 +102,10 @@ final class UploadManager: NSObject, ObservableObject {
                 if st == .notDetermined {
                     self.locationManager.requestAlwaysAuthorization()
                 } else if st == .authorizedAlways || st == .authorizedWhenInUse {
+                    let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []
+                    if modes.contains("location") {
+                        self.locationManager.allowsBackgroundLocationUpdates = true
+                    }
                     self.locationManager.startMonitoringSignificantLocationChanges()
                 }
             } else {

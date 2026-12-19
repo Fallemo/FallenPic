@@ -19,8 +19,6 @@ targets:
     platform: iOS
     sources:
       - path: FallenPic
-    info:
-      path: FallenPic/Info.plist
     settings:
       base:
         INFOPLIST_FILE: FallenPic/Info.plist
