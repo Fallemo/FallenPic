@@ -4,13 +4,13 @@ import AVKit
 struct VideoSession: Identifiable {
     let id = UUID()
     let entry: FileEntry
-    let url: URL
 }
 
 struct VideoPlayerSheet: View {
     let session: VideoSession
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
+    @State private var errorMsg: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -18,8 +18,15 @@ struct VideoPlayerSheet: View {
             if let player {
                 AVPlayerRepresentable(player: player)
                     .ignoresSafeArea()
+            } else if let errorMsg {
+                Text(errorMsg)
+                    .foregroundColor(.red)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView().tint(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             Button {
@@ -35,10 +42,16 @@ struct VideoPlayerSheet: View {
             .padding(.leading, 14)
             .padding(.top, 12)
         }
-        .onAppear {
-            let p = AVPlayer(url: session.url)
-            self.player = p
-            p.play()
+        .task {
+            do {
+                let url = try await FilesAPI.shared.streamURL(for: session.entry)
+                guard !Task.isCancelled else { return }
+                let p = AVPlayer(url: url)
+                player = p
+                p.play()
+            } catch {
+                if !Task.isCancelled { errorMsg = error.localizedDescription }
+            }
         }
         .onDisappear {
             player?.pause()

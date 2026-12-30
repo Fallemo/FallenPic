@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SwiftUI
 
 struct FileEntry: Codable, Identifiable, Hashable {
@@ -71,13 +72,30 @@ struct PingResponse: Codable {
     let roots: [String]
 }
 
+struct LinkResponse: Codable {
+    let url: String
+}
+
 final class FilesAPI {
     static let shared = FilesAPI()
     private let settings = FilesSettings.shared
 
+    // No URLCache here: a "reload" cache policy would send Cache-Control: no-cache, and the server would never answer 304.
+    private let fileSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+
+    private init() {
+        // The previous cache could hold outdated copies.
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.removeItem(at: base.appendingPathComponent("FallenFilesCache"))
+    }
+
     private var cacheDir: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        let dir = base.appendingPathComponent("FallenFilesCache", isDirectory: true)
+        let dir = base.appendingPathComponent("FallenFilesCacheV2", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -87,7 +105,11 @@ final class FilesAPI {
             throw NSError(domain: "FallenFiles", code: 1, userInfo: [NSLocalizedDescriptionKey: "URL server invalid"])
         }
         var comp = URLComponents(url: base.appendingPathComponent(endpoint), resolvingAgainstBaseURL: false)
-        if !query.isEmpty { comp?.queryItems = query }
+        if !query.isEmpty {
+            comp?.queryItems = query
+            // URLComponents leaves "+" as is, but the server reads it as a space.
+            comp?.percentEncodedQuery = comp?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
         guard let url = comp?.url else {
             throw NSError(domain: "FallenFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "URL invalid"])
         }
@@ -118,33 +140,44 @@ final class FilesAPI {
         return try JSONDecoder().decode(SearchResponse.self, from: data).items
     }
 
-    func streamURL(for entry: FileEntry) -> URL? {
-        guard let base = settings.normalizedBaseURL else { return nil }
-        var comp = URLComponents(url: base.appendingPathComponent("api/file"), resolvingAgainstBaseURL: false)
-        comp?.queryItems = [
-            URLQueryItem(name: "path", value: entry.path),
-            URLQueryItem(name: "key", value: settings.apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
-        ]
-        return comp?.url
+    /// Temporary link, valid only for this file. The access key never goes in the URL.
+    func streamURL(for entry: FileEntry) async throws -> URL {
+        let req = try makeRequest("api/link", query: [URLQueryItem(name: "path", value: entry.path)])
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        try checkHTTP(resp)
+        let link = try JSONDecoder().decode(LinkResponse.self, from: data).url
+        guard let base = settings.normalizedBaseURL, let url = URL(string: base.absoluteString + "/" + link) else {
+            throw NSError(domain: "FallenFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "URL invalid"])
+        }
+        return url
     }
 
+    /// Asks the server on every open whether the cached copy is still current (ETag / 304).
     func downloadToCache(entry: FileEntry) async throws -> URL {
-        let safeKey = "\(entry.path)_\(Int(entry.mtime))".data(using: .utf8)!.base64EncodedString()
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "+", with: "-")
-            .prefix(40)
-        let folder = cacheDir.appendingPathComponent(String(safeKey), isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let key = SHA256.hash(data: Data(entry.path.utf8)).map { String(format: "%02x", $0) }.joined()
+        let folder = cacheDir.appendingPathComponent(key, isDirectory: true)
         let localURL = folder.appendingPathComponent(entry.name)
-        if FileManager.default.fileExists(atPath: localURL.path) {
-            return localURL
-        }
+        let etagURL = cacheDir.appendingPathComponent(key + ".etag")
+
         var req = try makeRequest("api/file", query: [URLQueryItem(name: "path", value: entry.path)])
         req.timeoutInterval = 300
-        let (tmpURL, resp) = try await URLSession.shared.download(for: req)
+        if fm.fileExists(atPath: localURL.path), let etag = try? String(contentsOf: etagURL, encoding: .utf8) {
+            req.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+
+        let (tmpURL, resp) = try await fileSession.download(for: req)
+        let http = resp as? HTTPURLResponse
+        if http?.statusCode == 304 { return localURL }
         try checkHTTP(resp)
-        try? FileManager.default.removeItem(at: localURL)
-        try FileManager.default.moveItem(at: tmpURL, to: localURL)
+
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? fm.removeItem(at: etagURL)
+        try? fm.removeItem(at: localURL)
+        try fm.moveItem(at: tmpURL, to: localURL)
+        if let etag = http?.value(forHTTPHeaderField: "ETag") {
+            try? etag.write(to: etagURL, atomically: true, encoding: .utf8)
+        }
         return localURL
     }
 

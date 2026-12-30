@@ -8,6 +8,7 @@ struct FolderView: View {
     @State private var items: [FileEntry] = []
     @State private var loading = false
     @State private var errorMsg: String?
+    @State private var openError: String?
     @State private var searchText = ""
     @State private var searchResults: [FileEntry]?
     @State private var downloadingName: String?
@@ -102,6 +103,14 @@ struct FolderView: View {
                 }
             }
         }
+        .alert("Nu pot deschide fișierul", isPresented: Binding(
+            get: { openError != nil },
+            set: { if !$0 { openError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(openError ?? "")
+        }
         .sheet(isPresented: $showSettings) {
             FilesSettingsView()
         }
@@ -147,8 +156,8 @@ struct FolderView: View {
             photoSession = PhotoSession(photos: photos.isEmpty ? [entry] : photos, startIndex: idx)
             return
         }
-        if entry.isStreamableVideo, let url = FilesAPI.shared.streamURL(for: entry) {
-            videoSession = VideoSession(entry: entry, url: url)
+        if entry.isStreamableVideo {
+            videoSession = VideoSession(entry: entry)
             return
         }
         downloadingName = entry.name
@@ -162,7 +171,7 @@ struct FolderView: View {
             } catch {
                 await MainActor.run {
                     downloadingName = nil
-                    errorMsg = error.localizedDescription
+                    openError = error.localizedDescription
                 }
             }
         }
